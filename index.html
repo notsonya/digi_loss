@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>digi-loss</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: "MS Sans Serif", Arial, sans-serif;
+      background: #ffffff;
+      overflow: hidden;
+      height: 100vh;
+      user-select: none;
+    }
+
+    #sim-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; }
+    #mycelium-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+
+    /* ── WIN98 BASE WINDOW ── */
+    .window {
+      position: fixed;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #dfdfdf #808080 #808080 #dfdfdf;
+      box-shadow: 1px 1px 0 #000, 2px 2px 0 #dfdfdf;
+      display: flex;
+      flex-direction: column;
+      font-family: "MS Sans Serif", Arial, sans-serif;
+      z-index: 10;
+    }
+    .window.spawning { animation: windowSpawn 0.35s ease forwards; }
+    @keyframes windowSpawn { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
+
+    .window-title {
+      background: linear-gradient(90deg, #000080 0%, #1084d7 100%);
+      color: white; padding: 2px 2px; font-size: 11px; font-weight: bold;
+      cursor: move; display: flex; justify-content: space-between;
+      align-items: center; user-select: none; flex-shrink: 0;
+      gap: 4px; min-width: 0; transition: background 1s;
+    }
+    .window-title.dead { background: #555 !important; }
+    .window-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .window-buttons { display: flex; gap: 2px; }
+    .window-btn { width: 16px; height: 14px; background: linear-gradient(135deg, #dfdfdf 0%, #808080 100%);
+      border: 2px outset #dfdfdf; cursor: pointer; font-size: 10px; display: flex;
+      align-items: center; justify-content: center; color: black; font-weight: bold; }
+    .window-btn:active { border-style: inset; }
+
+    .window-content {
+      background: #c0c0c0; padding: 4px; border: 2px solid;
+      border-color: #dfdfdf #000 #000 #dfdfdf; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; flex: 1; min-height: 0;
+      overflow: hidden; position: relative;
+    }
+
+    /* ── MAC OS 9 WINDOW ── */
+    /* ── MODERN macOS WINDOW ── */
+    .window.mac9 {
+      background: rgba(240,240,240,0.92);
+      border: 1px solid rgba(0,0,0,0.18);
+      border-radius: 10px;
+      box-shadow:
+        0 2px 6px rgba(0,0,0,0.12),
+        0 8px 28px rgba(0,0,0,0.18),
+        0 0 0 0.5px rgba(0,0,0,0.1);
+      font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+    }
+    .window.mac9 .window-title {
+      background: linear-gradient(180deg, #ececec 0%, #e0e0e0 100%);
+      color: #1a1a1a;
+      font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 10px 6px 10px;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+      border-radius: 10px 10px 0 0;
+      letter-spacing: -0.01em;
+    }
+    .window.mac9 .window-title.dead {
+      background: #d0d0d0 !important;
+      color: #888 !important;
+    }
+    .window.mac9 .window-title.dead .mac-traffic { opacity: 0.35; filter: grayscale(1); }
+    .window.mac9 .window-content {
+      background: #ffffff;
+      border: none;
+      border-radius: 0 0 10px 10px;
+    }
+    /* Traffic light buttons */
+    .mac-traffic {
+      display: flex; gap: 6px; align-items: center; flex-shrink: 0;
+    }
+    .mac-btn {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0; /* hide symbol by default */
+      transition: filter 0.1s;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .mac-btn::after {
+      content: '';
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 0.5px solid rgba(0,0,0,0.18);
+    }
+    .mac-btn.red   { background: #ff5f57; }
+    .mac-btn.yel   { background: #febc2e; }
+    .mac-btn.grn   { background: #28c840; }
+    .mac-btn:hover { filter: brightness(0.88); }
+    /* mac9 text overrides */
+    .mac9 .item-text-content {
+      border: none;
+      border-top: 1px solid rgba(0,0,0,0.06);
+      font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      font-size: 11px;
+      background: #fff;
+      color: #1a1a1a;
+      padding: 10px 12px;
+    }
+    .mac9 .item-text-content a { color: #007aff; }
+    /* mac9 health bar */
+    .mac9 .health-bar-wrap { background: rgba(0,0,0,0.08); border: none; height: 3px; }
+    .mac9 .health-bar { background: #28c840; border-radius: 0; }
+    /* mac9 pixeldead combo */
+    .window.mac9.pixeldead {
+      animation: pixelCrumble 20s ease-in-out infinite alternate;
+    }
+    .window.mac9.pixeldead .window-content { background: #f5f5f5; }
+
+    /* ── FRANKENSTEIN HYBRID (modern macOS × Win98) ── */
+    .window.franken {
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #dfdfdf #808080 #808080 #dfdfdf;
+      border-radius: 10px 0 0 0; /* mac top-left, win98 elsewhere */
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22), 1px 1px 0 #000;
+      font-family: "MS Sans Serif", Arial, sans-serif;
+      overflow: hidden;
+    }
+    .window.franken .window-title {
+      /* Left half macOS, right half Win98 */
+      background: linear-gradient(90deg,
+        #e8e8e8 0%, #e0e0e0 45%,
+        #1084d7 55%, #000080 100%);
+      color: #1a1a1a;
+      border-radius: 10px 0 0 0;
+      padding: 5px 6px 4px 10px;
+      font-size: 11px;
+      border-bottom: 1px solid rgba(0,0,0,0.15);
+    }
+    .window.franken .window-content {
+      background: linear-gradient(135deg, #ffffff 0%, #c8c8c8 100%);
+      border: none;
+    }
+    @keyframes frankenGlitch {
+      0%,95%  { transform: none; }
+      96%     { transform: translateX(1px); }
+      98%     { transform: translateX(-1px); }
+      100%    { transform: none; }
+    }
+    .window.franken { animation: frankenGlitch 14s ease infinite; }
+    .window.franken.spawning { animation: windowSpawn 0.35s ease forwards, frankenGlitch 14s 0.5s ease infinite; }
+
+    /* ── PIXEL DESTROYED ── */
+    .window.pixeldead {
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #dfdfdf #808080 #808080 #dfdfdf;
+      image-rendering: pixelated;
+    }
+    @keyframes pixelCrumble {
+      0%    { filter: none; clip-path: none; opacity: 1; }
+      40%   { filter: saturate(0.4) contrast(1.1); clip-path: none; opacity: 1; }
+      70%   { filter: saturate(0) contrast(1.3); clip-path: polygon(0 0, 100% 0, 99% 30%, 100% 60%, 99% 100%, 0 100%); opacity: 0.9; }
+      100%  { filter: saturate(0) contrast(1.5) brightness(0.75); clip-path: polygon(1% 0, 99% 1%, 100% 35%, 98% 65%, 100% 100%, 1% 99%, 0 60%, 2% 30%); opacity: 0.8; }
+    }
+    .window.pixeldead { animation: pixelCrumble 20s ease-in-out infinite alternate; }
+    .window.pixeldead.spawning { animation: windowSpawn 0.35s ease forwards, pixelCrumble 20s 0.5s ease-in-out infinite alternate; }
+    .window.pixeldead .window-title { font-family: monospace; letter-spacing: 1px; }
+    .window.pixeldead .window-content {
+      background: repeating-linear-gradient(0deg,
+        rgba(0,0,0,0.05) 0px, rgba(0,0,0,0.05) 1px,
+        transparent 1px, transparent 3px);
+    }
+
+    .decay-canvas { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; z-index: 15; }
+    .item-image { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .item-text-content { width: 100%; padding: 8px; font-size: 9px; text-align: center;
+      color: #000; background: white; border: 1px solid #c0c0c0;
+      display: flex; align-items: center; justify-content: center;
+      white-space: pre-wrap; word-wrap: break-word; line-height: 1.2; height: auto; }
+    .item-text-content a { color: #0000ff; text-decoration: underline; cursor: pointer; }
+    .item-text-content a:active { color: #800080; }
+
+    .health-bar-wrap { width: 100%; height: 4px; background: #808080; flex-shrink: 0; }
+    .health-bar { height: 100%; background: #00aa00; transition: width 0.8s linear, background-color 0.8s; }
+
+    #hud { position: fixed; bottom: 8px; left: 8px; z-index: 200; display: flex; flex-direction: column; gap: 4px; }
+    .hud-win { background: #c0c0c0; border: 2px solid; border-color: #dfdfdf #808080 #808080 #dfdfdf;
+      box-shadow: 1px 1px 0 #000; font-size: 9px; font-family: "MS Sans Serif", Arial, sans-serif; min-width: 190px; }
+    .hud-title { background: linear-gradient(90deg, #000080 0%, #1084d7 100%); color: white;
+      padding: 1px 4px; font-size: 9px; font-weight: bold; }
+    .hud-body { padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; }
+    .hud-row { display: flex; justify-content: space-between; gap: 8px; }
+    .hud-label { color: #444; }
+    .hud-val { color: #000080; font-weight: bold; }
+    .hud-toggles { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px 6px; border-top: 1px solid #808080; }
+    .toggle-btn { font-family: "MS Sans Serif", Arial, sans-serif; font-size: 9px; padding: 1px 6px;
+      background: #c0c0c0; border: 2px outset #dfdfdf; cursor: pointer; color: #000; }
+    .toggle-btn.active { border-style: inset; background: #a0a0c0; color: #000080; }
+
+    #legend { position: fixed; top: 8px; right: 8px; z-index: 200; }
+    .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+    /* ── FRAGMENT WINDOWS ── */
+    .window.fragment { border-color: #a0a0a0 #404040 #404040 #a0a0a0; box-shadow: 1px 1px 0 #000; opacity: 0.88; }
+    .window.fragment .window-title { background: linear-gradient(90deg, #2a2a6a 0%, #3a5a7a 100%) !important; }
+    .window.fragment .window-content { background: #a8a8a8; border-color: #c0c0c0 #303030 #303030 #c0c0c0; }
+    @keyframes glitchShift {
+      0%,96%  { transform: none; opacity: 0.88; }
+      97%     { transform: translateX(1px); opacity: 0.75; }
+      99%     { transform: translateX(-1px); opacity: 0.82; }
+      100%    { transform: none; opacity: 0.88; }
+    }
+    .window.fragment { animation: glitchShift 10s ease infinite; }
+    .window.fragment.spawning { animation: windowSpawn 0.35s ease forwards, glitchShift 10s 0.5s ease infinite; }
+
+    .fragment-content {
+      width: 100%; height: 100%; display: flex; flex-direction: column;
+      align-items: stretch; justify-content: flex-start; gap: 0; padding: 0;
+      background: #a8a8a8; font-family: "MS Sans Serif", Arial, sans-serif; position: relative;
+    }
+
+    .content-ghost { width: 100%; padding: 5px; background: rgba(0,0,0,0.12);
+      border-bottom: 1px solid #808080; display: flex; flex-direction: column;
+      gap: 3px; flex-shrink: 0; }
+    .ghost-label { font-size: 7px; color: #555; text-transform: uppercase;
+      letter-spacing: 0.5px; font-weight: bold; }
+    .ghost-words { font-size: 8px; color: #000; text-align: center; font-style: italic;
+      line-height: 1.3; padding: 2px 4px; }
+
+    .fragment-noise { width: 100%; flex: 1;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,0.06) 0px, rgba(0,0,0,0.06) 1px,
+        transparent 1px, transparent 3px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.04) 0px, rgba(0,0,0,0.04) 1px,
+        transparent 1px, transparent 4px);
+      border: none; position: relative; overflow: hidden; min-height: 20px; }
+    .fragment-noise::after { content: ''; position: absolute; inset: 0;
+      background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.3'/%3E%3C/svg%3E");
+      background-size: 120px 120px; opacity: 0.4; mix-blend-mode: multiply; pointer-events: none; }
+
+    .error-metadata { width: 100%; padding: 5px 6px; background: rgba(200,100,100,0.35);
+      border-top: 1px solid #b05050; border-bottom: 1px solid #b05050;
+      font-size: 8px; color: #000; line-height: 1.6; font-family: monospace; flex-shrink: 0; }
+    .error-row { display: flex; gap: 3px; margin: 1px 0; align-items: baseline; }
+    .error-key { color: #800000; min-width: 42px; font-weight: bold;
+      text-transform: uppercase; font-size: 7px; flex-shrink: 0; }
+    .error-val { color: #330000; word-break: break-all; flex: 1; font-family: monospace; font-size: 7px; }
+
+    .fragment-meta { width: 100%; padding: 5px 6px;
+      background: rgba(240,240,240,0.7); border-top: 1px solid #909090;
+      font-size: 8px; color: #000; line-height: 1.6; flex-shrink: 0; }
+    .fragment-meta .meta-row { display: flex; gap: 3px; margin: 1px 0; align-items: baseline; }
+    .fragment-meta .meta-key { color: #444; min-width: 40px; font-weight: bold; flex-shrink: 0; }
+    .fragment-meta .meta-val { color: #000080; word-break: break-all; flex: 1; font-size: 7px; }
+
+    /* ── LOADING SCREEN ── */
+    #loading { position: fixed; inset: 0; background: #000; z-index: 9999;
+      display: flex; align-items: center; justify-content: center; }
+    .load-win { background: #c0c0c0; width: 320px; border: 2px solid;
+      border-color: #dfdfdf #808080 #808080 #dfdfdf; box-shadow: 2px 2px 0 #000; }
+    .load-title { background: linear-gradient(90deg, #000080 0%, #1084d7 100%);
+      color: white; padding: 2px 4px; font-size: 11px; font-weight: bold; }
+    .load-body { padding: 12px; font-size: 10px; color: #000; }
+
+    /* SEGMENTED progress bar — chunky discrete blocks like the screenshot */
+    .load-bar-wrap {
+      width: 100%;
+      height: 20px;
+      background: #808080;
+      border: 2px inset #dfdfdf;
+      margin: 8px 0;
+      overflow: hidden;
+      padding: 2px 3px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .load-bar-inner {
+      display: flex;
+      align-items: stretch;
+      height: 100%;
+      width: 100%;
+      gap: 2px;
+    }
+    .load-seg {
+      flex: 1;
+      background: #000080;
+      min-width: 0;
+      transition: opacity 0.1s;
+    }
+    .load-seg.off { background: transparent; }
+
+    #load-status { font-size: 9px; color: #444; min-height: 12px; }
+
+    /* ── INTERLUDE ── */
+    #interlude {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9998;
+      display: none; align-items: center; justify-content: center;
+    }
+    #interlude.active { display: flex; }
+    .interlude-win { background: #c0c0c0; width: 320px; border: 2px solid;
+      border-color: #dfdfdf #808080 #808080 #dfdfdf; box-shadow: 2px 2px 0 #000; }
+    .interlude-title { background: linear-gradient(90deg, #550000 0%, #aa2200 100%);
+      color: white; padding: 2px 4px; font-size: 11px; font-weight: bold; }
+    .interlude-body { padding: 14px 12px; font-size: 10px; color: #000; line-height: 1.6; }
+    .interlude-slug { font-size: 18px; font-weight: bold; color: #000080;
+      font-family: monospace; margin: 10px 0 4px; letter-spacing: 3px; }
+    .interlude-sub { font-size: 9px; color: #555; font-style: italic; }
+    .interlude-round { font-size: 8px; color: #888; margin-top: 2px; }
+    .interlude-bar-wrap {
+      width: 100%; height: 20px; background: #808080;
+      border: 2px inset #dfdfdf; margin: 10px 0 6px; overflow: hidden;
+      padding: 2px 3px; display: flex; align-items: center; gap: 2px;
+    }
+    .interlude-bar-inner { display: flex; align-items: stretch; height: 100%; width: 100%; gap: 2px; }
+    .interlude-seg { flex: 1; background: #550000; }
+    .interlude-status { font-size: 8px; color: #666; min-height: 11px; }
+
+    /* ── SEQUENCE COMPLETE / RESTART ── */
+    #restart-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.88);
+      z-index: 9997; display: none;
+      align-items: center; justify-content: center;
+    }
+    #restart-overlay.active { display: flex; }
+    .restart-win {
+      background: #c0c0c0; width: 340px; border: 2px solid;
+      border-color: #dfdfdf #808080 #808080 #dfdfdf;
+      box-shadow: 2px 2px 0 #000;
+      font-family: "MS Sans Serif", Arial, sans-serif;
+    }
+    .restart-title {
+      background: linear-gradient(90deg, #000080 0%, #1084d7 100%);
+      color: white; padding: 2px 4px; font-size: 11px; font-weight: bold;
+    }
+    .restart-body {
+      padding: 18px 16px; font-size: 10px; color: #000;
+      line-height: 1.7; text-align: center;
+    }
+    .restart-msg {
+      font-size: 9px; color: #444; margin-bottom: 14px; font-style: italic;
+    }
+    .restart-btn {
+      display: block; margin: 0 auto;
+      font-family: "MS Sans Serif", Arial, sans-serif;
+      font-size: 11px; font-weight: bold;
+      padding: 6px 28px;
+      background: #c0c0c0;
+      border: 2px outset #dfdfdf;
+      cursor: pointer; color: #000;
+      letter-spacing: 0.5px;
+    }
+    .restart-btn:active { border-style: inset; background: #a0a0a0; }
+    .restart-btn:hover { background: #d0d0d0; }
+  </style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="load-win">
+    <div class="load-title">eiag — initialising living archive</div>
+    <div class="load-body">
+      <div>growing ecological infrastructure...</div>
+      <div class="load-bar-wrap">
+        <div class="load-bar-inner" id="load-bar-inner"></div>
+      </div>
+      <div id="load-status">fetching are.na channel...</div>
+    </div>
+  </div>
+</div>
+
+<div id="interlude">
+  <div class="interlude-win">
+    <div class="interlude-title">archive exhausted — reseeding</div>
+    <div class="interlude-body">
+      <div class="interlude-sub">all nodes have decayed. redirecting signal to —</div>
+      <div class="interlude-slug" id="interlude-slug">—</div>
+      <div class="interlude-round" id="interlude-round"></div>
+      <div class="interlude-bar-wrap">
+        <div class="interlude-bar-inner" id="interlude-bar-inner"></div>
+      </div>
+      <div class="interlude-status" id="interlude-status">fetching channel...</div>
+    </div>
+  </div>
+</div>
+
+<canvas id="sim-canvas"></canvas>
+<canvas id="mycelium-canvas"></canvas>
+
+<div id="restart-overlay">
+  <div class="restart-win">
+    <div class="restart-title">sequence complete — archive exhausted</div>
+    <div class="restart-body">
+      <div class="restart-msg">all channels have decayed.<br>the living archive has consumed itself.</div>
+      <button class="restart-btn" onclick="doRestart()">↺ reseed archive</button>
+    </div>
+  </div>
+</div>
+
+<div id="windows-container"></div>
+
+<div id="hud">
+  <div class="hud-win">
+    <div class="hud-title">archive vitals</div>
+    <div class="hud-body">
+      <div class="hud-row"><span class="hud-label">channel</span><span class="hud-val" id="hud-channel">digi-loss</span></div>
+      <div class="hud-row"><span class="hud-label">nodes alive</span><span class="hud-val" id="hud-alive">0</span></div>
+      <div class="hud-row"><span class="hud-label">nodes decayed</span><span class="hud-val" id="hud-dead">0</span></div>
+      <div class="hud-row"><span class="hud-label">fragments</span><span class="hud-val" id="hud-frags">0</span></div>
+      <div class="hud-row"><span class="hud-label">mycelium</span><span class="hud-val" id="hud-edges">0</span></div>
+      <div class="hud-row"><span class="hud-label">clusters</span><span class="hud-val" id="hud-clusters">0</span></div>
+      <div class="hud-row"><span class="hud-label">tick</span><span class="hud-val" id="hud-tick">0</span></div>
+    </div>
+    <div class="hud-toggles">
+      <button class="toggle-btn active" id="btn-decay">decay</button>
+      <button class="toggle-btn active" id="btn-drift">drift</button>
+      <button class="toggle-btn active" id="btn-inherit">inherit</button>
+    </div>
+  </div>
+  <div class="hud-win">
+    <div class="hud-title">speed</div>
+    <div class="hud-body" style="flex-direction:row;align-items:center;gap:6px;">
+      <!-- Slider: left=fast(150ms), right=slow(3000ms). Display shows actual ms. -->
+      <input type="range" min="50" max="300" value="100" id="speed-slider"
+             style="flex:1;height:12px;" oninput="setSpeed(this.value)">
+      <span class="hud-val" id="speed-label">100ms</span>
+    </div>
+  </div>
+</div>
+
+<div id="legend">
+  <div class="hud-win">
+    <div class="hud-title">semantic density</div>
+    <div class="hud-body">
+      <div class="hud-row"><span><span class="legend-dot" style="background:#1a4a8a"></span>sparse</span></div>
+      <div class="hud-row"><span><span class="legend-dot" style="background:#2d7d3a"></span>moderate</span></div>
+      <div class="hud-row"><span><span class="legend-dot" style="background:#8b6914"></span>dense</span></div>
+      <div class="hud-row"><span><span class="legend-dot" style="background:#6b1515"></span>hotspot</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── SEGMENTED PROGRESS BAR ────────────────────────────────────────────────────
+const TOTAL_SEGS = 20;
+
+function buildSegBar(innerId) {
+  const inner = document.getElementById(innerId);
+  if (!inner) return;
+  inner.innerHTML = '';
+  for (let i = 0; i < TOTAL_SEGS; i++) {
+    const s = document.createElement('div');
+    s.className = 'load-seg off';
+    s.dataset.idx = i;
+    inner.appendChild(s);
+  }
+}
+
+function setSegProgress(innerId, pct) {
+  const inner = document.getElementById(innerId);
+  if (!inner) return;
+  const lit = Math.round((pct / 100) * TOTAL_SEGS);
+  const segs = inner.querySelectorAll('.load-seg');
+  segs.forEach((s, i) => {
+    s.classList.toggle('off', i >= lit);
+  });
+}
+
+// ── CHANNEL SEQUENCE ──────────────────────────────────────────────────────────
+const CHANNEL_SEQUENCE = ['digi-loss', 'something', 'went', 'wrong'];
+let channelIndex = 0;
+let restartPending = false;
+
+const CFG = {
+  get slug() { return CHANNEL_SEQUENCE[channelIndex]; },
+  tickMs: 300,
+  diffDecay: 0.03,
+  diffBlur: 0.18,
+  caRadius: 220,
+  ageDecay: 0.007,
+  browSteps: 400,
+  browAggDist: 160,
+  mycelEvap: 0.004,
+  mycelReinforce: 0.12,
+  mycelThresh: 0.06,
+  maxNodes: 80,
+  widths: [260, 300, 340],
+  fragSpawnHealth: 0.25,
+  fragChancePerTick: 0.07,
+  fragMaxPerNode: 2,
+  fragHealthStart: 0.55,
+  fragMaxTotal: 40,
+};
+
+// Window style assignment — purely random, no dependency on load time
+// win98 ~45%, mac9 ~25%, franken ~15%, pixeldead ~10%, mac9pixeldead ~5%
+function pickWindowStyle() {
+  const r = Math.random();
+  if (r < 0.45) return 'win98';
+  if (r < 0.70) return 'mac9';
+  if (r < 0.85) return 'franken';
+  if (r < 0.95) return 'pixeldead';
+  return 'mac9pixeldead';
+}
+
+function applyWindowStyle(el, style) {
+  if (style === 'win98') return; // default, nothing to do
+  if (style === 'mac9') { el.classList.add('mac9'); }
+  else if (style === 'franken') { el.classList.add('franken'); }
+  else if (style === 'pixeldead') { el.classList.add('pixeldead'); }
+  else if (style === 'mac9pixeldead') { el.classList.add('mac9', 'pixeldead'); }
+}
+
+function buildTitleBarHTML(id, titleText, style) {
+  const safeTitle = (titleText||'').substring(0,40);
+  if (style === 'mac9' || style === 'mac9pixeldead') {
+    // Modern macOS: traffic lights left, title centred
+    return `<div class="window-title" id="wtitle-${id}">
+      <div class="mac-traffic">
+        <button class="mac-btn red" onclick="killNode(${id})" title="close"></button>
+        <button class="mac-btn yel" title="minimise"></button>
+        <button class="mac-btn grn" title="fullscreen"></button>
+      </div>
+      <span style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px;font-size:12px;font-weight:500;color:#1a1a1a;">${safeTitle}</span>
+      <span style="width:46px;"></span>
+    </div>`;
+  }
+  if (style === 'franken') {
+    // Franken: traffic lights (mac side) + win98 buttons (win side), split title
+    return `<div class="window-title" id="wtitle-${id}">
+      <div class="mac-traffic" style="margin-right:6px;">
+        <button class="mac-btn red" onclick="killNode(${id})" title="close"></button>
+        <button class="mac-btn yel" title="min"></button>
+        <button class="mac-btn grn" title="max"></button>
+      </div>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;">${safeTitle}</span>
+      <div class="window-buttons">
+        <button class="window-btn">_</button><button class="window-btn">□</button>
+        <button class="window-btn" onclick="killNode(${id})">✕</button>
+      </div>
+    </div>`;
+  }
+  // win98 / pixeldead
+  return `<div class="window-title" id="wtitle-${id}">
+    <span title="${safeTitle}">${safeTitle}</span>
+    <div class="window-buttons">
+      <button class="window-btn">_</button><button class="window-btn">□</button>
+      <button class="window-btn" onclick="killNode(${id})">✕</button>
+    </div>
+  </div>`;
+}
+
+let nodes = [], edges = [], fragments = [];
+let densityField = null;
+let W, H, GRID_W, GRID_H;
+const CELL = 40;
+let tick = 0;
+let tickTimer = null;
+let flags = { diffusion:true, mycelium:true, decay:true, drift:true, inherit:true };
+
+const simCv  = document.getElementById('sim-canvas');
+const simCtx = simCv.getContext('2d');
+const mycCv  = document.getElementById('mycelium-canvas');
+const mycCtx = mycCv.getContext('2d');
+
+function initCanvases() {
+  W = window.innerWidth; H = window.innerHeight;
+  simCv.width = mycCv.width = W;
+  simCv.height = mycCv.height = H;
+  GRID_W = Math.ceil(W / CELL);
+  GRID_H = Math.ceil(H / CELL);
+  if (!densityField || densityField.length !== GRID_W * GRID_H)
+    densityField = new Float32Array(GRID_W * GRID_H);
+}
+
+const VOCAB = [
+  'algorithm','body','system','network','data','code','language','text',
+  'image','screen','digital','analog','computer','software','hardware',
+  'archive','memory','preservation','decay','history','record','document',
+  'ecology','growth','fungal','organic','biological','natural','forest',
+  'art','design','aesthetics','visual','color','form','space','object',
+  'theory','philosophy','politics','power','control','infrastructure',
+  'internet','web','online','social','media','platform',
+  'time','process','change','transform','evolve','adapt','survive',
+  'care','maintenance','labour','work','repair','tend',
+  'signal','noise','pattern','structure','order','chaos',
+];
+function embed(str) {
+  const s = (str||'').toLowerCase();
+  const v = new Float32Array(VOCAB.length);
+  VOCAB.forEach((w,i) => { if (s.includes(w)) v[i]=1; });
+  let m=0; for(let x of v) m+=x*x; m=Math.sqrt(m)||1;
+  return v.map(x=>x/m);
+}
+function cosine(a,b) { let d=0; for(let i=0;i<a.length;i++) d+=a[i]*b[i]; return d; }
+
+async function fetchArena(slug) {
+  try {
+    let all=[], page=1;
+    while(page <= 3) {
+      try {
+        const r = await fetch(`https://api.are.na/v2/channels/${slug}?per=100&page=${page}`);
+        if(!r.ok) break;
+        const d = await r.json();
+        if(!d.contents||d.contents.length===0) break;
+        d.contents.forEach(c => {
+          try {
+            if(c.class==='Image' && c.image?.display?.url)
+              all.push({title:c.title||c.image.filename||'Untitled', src:c.image.display.url, type:'image'});
+            else if(c.class==='Text')
+              all.push({title:c.title||'Text', text:(c.content_html?c.content_html.replace(/<[^>]*>/g,''):c.content||''), type:'text'});
+            else if(c.class==='Link' && c.source?.url)
+              all.push({title:c.title||c.source.title||c.source.url||'Link', url:c.source.url, type:'link'});
+            else if(c.class==='Attachment' && c.attachment?.url)
+              all.push({title:c.title||c.attachment.filename||'File', url:c.attachment.url, type:'attachment'});
+          } catch(e){}
+        });
+        if(d.contents.length<100) break;
+        page++;
+      } catch(e) { console.log('Are.na page error:', e); break; }
+    }
+    if(all.length > 0) return all;
+  } catch(e) { console.log('Are.na fetch failed:', e); }
+  return null;
+}
+
+const GLITCH_CHARS = '▓▒░█▄▀■□▪▫◆◇○●◉⚫⬛⬜╳╱╲┼┤├┬┴╔╗╚╝░▒▓';
+function corruptTitle(str, generation) {
+  const rate = Math.min(0.7, generation * 0.18);
+  return str.split('').map(ch => {
+    if(ch === ' ') return ' ';
+    if(Math.random() < rate) return GLITCH_CHARS[Math.floor(Math.random()*GLITCH_CHARS.length)];
+    return ch;
+  }).join('');
+}
+
+const ERROR_TEMPLATES = ['ERR_CONTENT_LOST','RENDER_FAILED','MEDIA_UNAVAILABLE','BUFFER_OVERFLOW','DECODE_ERROR','NULL_PTR','SEGFAULT','TIMEOUT','UNRESOLVED','ORPHANED_REF'];
+const ERROR_HINTS = ['memory address lost to time','source no longer resolving','archive section degraded','metadata fragmented','reference broken by bitrot','original context corrupted','page snapshot expired','buffer zone exceeded'];
+
+function generateErrorMetadata(generation) {
+  const err = ERROR_TEMPLATES[Math.floor(Math.random() * ERROR_TEMPLATES.length)];
+  const hint = ERROR_HINTS[Math.floor(Math.random() * ERROR_HINTS.length)];
+  const addr = '0x' + Math.floor(Math.random() * 0xFFFFFFFF).toString(16).padStart(8, '0');
+  const time = Math.floor(Math.random() * 9999);
+  return { code: err, hint, address: addr, elapsed: time + 'ms', generation };
+}
+
+function mutateVec(vec, amount) {
+  const out = new Float32Array(vec.length);
+  let mag = 0;
+  for(let i=0;i<vec.length;i++) { out[i] = vec[i] + (Math.random()-0.5) * amount; mag += out[i]*out[i]; }
+  mag = Math.sqrt(mag)||1;
+  return out.map(v=>v/mag);
+}
+
+function spawnFragmentSync(parent) {
+  const fragCount = fragments.filter(f=>f.parentId===parent.id).length;
+  if(fragCount >= CFG.fragMaxPerNode) return;
+  if(fragments.filter(f=>f.alive).length >= CFG.fragMaxTotal) return;
+
+  const generation = (parent.generation||0) + 1;
+  const parentTitle = parent.item.title || '';
+  const fragTitle = corruptTitle(parentTitle, generation);
+  const fragUrl = parent.item.url || parent.item.src || null;
+  const fragType = parent.item.type;
+
+  const scatter = 80 + Math.random() * 120;
+  const angle = Math.random() * Math.PI * 2;
+  const fx = Math.max(0, Math.min(W-200, parent.x + Math.cos(angle)*scatter));
+  const fy = Math.max(0, Math.min(H-160, parent.y + Math.sin(angle)*scatter));
+
+  const id = nodes.length;
+  const width = 180 + Math.floor(Math.random()*80);
+
+  const el = document.createElement('div');
+  el.className = 'window fragment spawning';
+  el.style.left = fx+'px'; el.style.top = fy+'px';
+  el.style.width = width+'px'; el.style.height = '220px';
+  el.dataset.nodeId = id;
+
+  const error = generateErrorMetadata(generation);
+  let ghostHTML = '';
+  const item = parent.item;
+  if(item.type === 'text' && item.text) {
+    const words = (item.text||'').split(/\s+/).filter(w=>w.length>4);
+    const freq = {};
+    words.forEach(w => freq[w] = (freq[w]||0)+1);
+    const top = Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,4).map(e=>e[0]);
+    if(top.length > 0) ghostHTML = `<div class="content-ghost"><div class="ghost-label">text trace</div><div class="ghost-words">${top.join(' • ')}</div></div>`;
+  } else if((item.type === 'link' || item.type === 'attachment') && item.url) {
+    try {
+      const u = new URL(item.url);
+      const parts = [u.hostname, u.pathname.split('/').pop()].filter(Boolean);
+      if(parts.length > 0) ghostHTML = `<div class="content-ghost"><div class="ghost-label">link ghost</div><div class="ghost-words">${parts.join(' / ')}</div></div>`;
+    } catch { }
+  }
+
+  const errorHTML = `<div class="error-metadata">
+    <div class="error-row"><span class="error-key">ERROR</span><span class="error-val">${error.code}</span></div>
+    <div class="error-row"><span class="error-key">HINT</span><span class="error-val">${error.hint}</span></div>
+    <div class="error-row"><span class="error-key">ADDR</span><span class="error-val">${error.address}</span></div>
+    <div class="error-row"><span class="error-key">TIME</span><span class="error-val">${error.elapsed}</span></div>
+  </div>`;
+
+  const metaRows = [];
+  metaRows.push(`<div class="meta-row"><span class="meta-key">title</span><span class="meta-val">${parentTitle.substring(0,50)}</span></div>`);
+  if(fragUrl) metaRows.push(`<div class="meta-row"><span class="meta-key">src</span><span class="meta-val">${fragUrl.substring(0,50)}</span></div>`);
+  metaRows.push(`<div class="meta-row"><span class="meta-key">type</span><span class="meta-val">${fragType}</span></div>`);
+  metaRows.push(`<div class="meta-row"><span class="meta-key">gen</span><span class="meta-val">${generation}</span></div>`);
+
+  el.innerHTML = `
+    <div class="health-bar-wrap"><div class="health-bar" id="hbar-${id}" style="width:${CFG.fragHealthStart*100}%"></div></div>
+    <div class="window-title" id="wtitle-${id}">
+      <span title="${parentTitle}">${fragTitle.substring(0,36)}</span>
+      <div class="window-buttons">
+        <button class="window-btn">_</button><button class="window-btn">□</button>
+        <button class="window-btn" onclick="killNode(${id})">✕</button>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="fragment-content">${ghostHTML}<div class="fragment-noise"></div>${errorHTML}<div class="fragment-meta">${metaRows.join('')}</div></div>
+    </div>`;
+
+  document.getElementById('windows-container').appendChild(el);
+  makeDraggable(el, id);
+
+  const fragVec = mutateVec(parent.vec, 0.15 * generation);
+  const node = {
+    id, item: { title: fragTitle, url: fragUrl, type: fragType, _isFragment: true, _originalTitle: parentTitle },
+    el, x: fx, y: fy, vx: Math.cos(angle)*1.5, vy: Math.sin(angle)*1.5,
+    health: CFG.fragHealthStart, alive: true, vec: fragVec, neighbours: 0,
+    lastVisit: tick, width, generation, parentId: parent.id,
+    get height() { return parseInt(this.el.style.height)||220; },
+  };
+  nodes.push(node);
+  fragments.push(node);
+  drawInheritanceArc(parent, node);
+  return node;
+}
+
+function drawInheritanceArc(parent, child) {
+  const ax = parent.x + parent.width/2, ay = parent.y + parent.height/2;
+  const bx = child.x + child.width/2,   by = child.y + child.height/2;
+  const mx = (ax+bx)/2 + (Math.random()-0.5)*40;
+  const my = (ay+by)/2 - 30;
+  let alpha = 0.9;
+  function fade() {
+    if(alpha <= 0) return;
+    mycCtx.beginPath(); mycCtx.moveTo(ax,ay); mycCtx.quadraticCurveTo(mx,my,bx,by);
+    mycCtx.strokeStyle=`rgba(255,200,100,${alpha})`; mycCtx.lineWidth=1.5;
+    mycCtx.setLineDash([4,3]); mycCtx.stroke(); mycCtx.setLineDash([]);
+    alpha -= 0.025; requestAnimationFrame(fade);
+  }
+  fade();
+}
+
+function buildImageContent(item, el) {
+  el.style.minHeight = '200px';
+  return `<img src="${item.src}" alt="${item.title}" style="width:100%;height:100%;object-fit:contain;display:block;"/>`;
+}
+function buildTextContent(item) {
+  return `<div class="item-text-content">${(item.text||'').substring(0,500)}</div>`;
+}
+async function fetchLinkPreview(url) {
+  try {
+    const response = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`);
+    const data = await response.json();
+    if (data.data) return { image: data.data.image?.url, title: data.data.title, description: data.data.description };
+    return null;
+  } catch { return null; }
+}
+async function buildLinkContent(item, el) {
+  const safeUrl = item.url.replace(/'/g, "\\'");
+  const safeTitle = (item.title || item.url).replace(/</g, '&lt;');
+  el.style.minHeight = '250px'; el.style.height = '250px';
+  const preview = await fetchLinkPreview(item.url);
+  if (preview && preview.image) {
+    return `<div style="cursor:pointer;width:100%;height:100%;display:flex;flex-direction:column;" onclick="window.open('${safeUrl}','_blank')">
+        <img src="${preview.image}" alt="${(preview.title||item.title).replace(/"/g,'&quot;')}"
+             style="max-width:100%;max-height:60%;object-fit:cover;display:block;" onerror="this.style.display='none'" />
+        <div style="padding:8px;background:white;border-top:1px solid #c0c0c0;overflow:hidden;flex:1;font-size:8px;">
+          <div style="font-weight:bold;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${preview.title || safeTitle}</div>
+          <div style="color:#666;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${preview.description || ''}</div>
+          <div style="color:#0000aa;margin-top:3px;font-size:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.url}</div>
+        </div></div>`;
+  }
+  el.style.minHeight = '80px'; el.style.height = '80px';
+  return `<div class="item-text-content" onclick="window.open('${safeUrl}','_blank')" style="cursor:pointer;">
+    <a href="${item.url}" target="_blank" style="color:#0000ff;text-decoration:underline;word-break:break-all;font-size:8px;">${safeTitle}</a>
+  </div>`;
+}
+function buildAttachmentContent(item, el) {
+  el.style.minHeight = '80px';
+  const icon = item.url?.toLowerCase().endsWith('.pdf') ? '📄' : '📎';
+  return `<div class="item-text-content" onclick="window.open('${item.url}','_blank')" style="cursor:pointer;">
+    <a href="${item.url}" target="_blank" style="color:#0000ff;text-decoration:underline;font-size:9px;">${icon} ${item.title}</a>
+  </div>`;
+}
+
+async function createNode(item, x, y) {
+  const id = nodes.length;
+  const width = CFG.widths[Math.floor(Math.random()*CFG.widths.length)];
+  const el = document.createElement('div');
+  el.className = 'window spawning';
+  el.style.left = x+'px'; el.style.top = y+'px'; el.style.width = width+'px';
+  el.dataset.nodeId = id;
+
+  const loadStart = performance.now();
+
+  let contentHTML = '';
+  if(item.type === 'image') contentHTML = buildImageContent(item, el);
+  else if(item.type === 'text') contentHTML = buildTextContent(item);
+  else if(item.type === 'link') contentHTML = await buildLinkContent(item, el);
+  else if(item.type === 'attachment') contentHTML = buildAttachmentContent(item, el);
+  else contentHTML = `<div class="item-text-content">${item.title}</div>`;
+
+  const wStyle = pickWindowStyle();
+  applyWindowStyle(el, wStyle);
+
+  const titleBarHTML = buildTitleBarHTML(id, item.title, wStyle);
+
+  el.innerHTML = `
+    <div class="health-bar-wrap"><div class="health-bar" id="hbar-${id}" style="width:100%"></div></div>
+    ${titleBarHTML}
+    <div class="window-content">${contentHTML}</div>`;
+
+  document.getElementById('windows-container').appendChild(el);
+
+  if (item.type !== 'link' && item.type !== 'attachment') {
+    setTimeout(() => { const h = Math.max(120, el.offsetHeight); el.style.height = h + 'px'; }, 0);
+  }
+  makeDraggable(el, id);
+
+  const vecStr = [item.title, item.text, item.url].filter(Boolean).join(' ');
+  const node = {
+    id, item, el, x, y, vx: (Math.random()-0.5)*0.3, vy: (Math.random()-0.5)*0.3,
+    health: 1.0, alive: true, vec: embed(vecStr), neighbours: 0, lastVisit: tick, width,
+    windowStyle: wStyle,
+    get height() { return parseInt(this.el.style.height)||220; },
+  };
+  nodes.push(node);
+  return node;
+}
+
+function killNode(id) {
+  const n = nodes[id];
+  if(!n||!n.alive) return;
+  n.alive = false;
+  startDecayAnimation(n);
+}
+
+function startDecayAnimation(node) {
+  const el = node.el;
+  el.querySelector('.window-title')?.classList.add('dead');
+  const cv = document.createElement('canvas');
+  cv.className = 'decay-canvas';
+  const content = el.querySelector('.window-content');
+  if(!content) { el.remove(); return; }
+  const noise = content.querySelector('.fragment-noise');
+  const parent = noise || content;
+  parent.appendChild(cv);
+
+  const W2 = el.offsetWidth, H2 = el.offsetHeight;
+  cv.width = W2; cv.height = H2;
+  const ctx = cv.getContext('2d');
+  const COLS = Math.ceil(W2 / 6), ROWS = Math.ceil(H2 / 6);
+  const cells = new Uint8Array(COLS*ROWS).fill(1);
+  const age = new Float32Array(COLS*ROWS).fill(0);
+
+  const seedCount = Math.max(6, Math.floor(COLS*ROWS * 0.04));
+  for(let s=0; s<seedCount; s++) {
+    const edge = Math.random(); let idx;
+    if(edge < 0.25) idx = Math.floor(Math.random()*COLS);
+    else if(edge < 0.5) idx = (ROWS-1)*COLS + Math.floor(Math.random()*COLS);
+    else if(edge < 0.75) idx = Math.floor(Math.random()*ROWS)*COLS;
+    else idx = Math.floor(Math.random()*ROWS)*COLS + (COLS-1);
+    cells[idx] = 0; age[idx] = Math.random();
+  }
+
+  let frame = 0;
+  const CHARS = ['▓','▒','░','·','⠿','⣿','⠶','⢕','⡎','╳','▪','∷'];
+  function drawFrame() {
+    ctx.clearRect(0, 0, W2, H2);
+    const newDead = [];
+    for(let r=0; r<ROWS; r++) for(let c=0; c<COLS; c++) {
+      const i = r*COLS+c;
+      if(cells[i]===0) {
+        const nbrs = [];
+        if(r>0) nbrs.push((r-1)*COLS+c); if(r<ROWS-1) nbrs.push((r+1)*COLS+c);
+        if(c>0) nbrs.push(r*COLS+(c-1)); if(c<COLS-1) nbrs.push(r*COLS+(c+1));
+        nbrs.forEach(n => { if(cells[n]===1 && Math.random() < 0.12) newDead.push(n); });
+      }
+    }
+    newDead.forEach(i => { cells[i]=0; age[i]=0; });
+    let allDead = true;
+    for(let r=0; r<ROWS; r++) for(let c=0; c<COLS; c++) {
+      const i = r*COLS+c;
+      if(cells[i]===1) { allDead=false; continue; }
+      age[i] = Math.min(1, age[i] + 0.035);
+      const a = age[i]; const x2 = c*6, y2 = r*6;
+      if(a < 0.3) {
+        ctx.font = '5px monospace';
+        ctx.fillStyle = `rgba(${80+Math.random()*40},${80+Math.random()*20},${60+Math.random()*20},${a/0.3})`;
+        ctx.fillText(CHARS[Math.floor(Math.random()*CHARS.length)], x2, y2+5);
+      } else if(a < 0.65) {
+        const t = (a-0.3)/0.35;
+        ctx.fillStyle = `rgba(${40+t*30},${30+t*20},${20+t*10},${0.5+t*0.4})`;
+        ctx.fillRect(x2, y2, 6, 6);
+      } else {
+        ctx.fillStyle = `rgba(0,0,0,${0.85 + (a-0.65)*0.4})`;
+        ctx.fillRect(x2, y2, 6, 6);
+      }
+    }
+    frame++;
+    if(!allDead && frame < 300) requestAnimationFrame(drawFrame);
+    else setTimeout(() => el.remove(), 600);
+  }
+  setTimeout(() => requestAnimationFrame(drawFrame), 200);
+}
+
+function makeDraggable(win, id) {
+  const tb = win.querySelector('.window-title');
+  let drag=false, ox=0, oy=0;
+  tb.addEventListener('mousedown', e => {
+    if(e.target.classList.contains('window-btn')) return;
+    if(e.target.classList.contains('mac9-close')) return;
+    drag=true; ox=e.clientX-win.offsetLeft; oy=e.clientY-win.offsetTop;
+    document.querySelectorAll('.window').forEach(w=>w.style.zIndex='10');
+    win.style.zIndex='100';
+  });
+  document.addEventListener('mousemove', e => {
+    if(!drag) return;
+    win.style.left=(e.clientX-ox)+'px'; win.style.top=(e.clientY-oy)+'px';
+    if(nodes[id]) { nodes[id].x=e.clientX-ox; nodes[id].y=e.clientY-oy; nodes[id].lastVisit=tick; }
+  });
+  document.addEventListener('mouseup', ()=>{ drag=false; });
+}
+
+function stepDiffusion() {
+  for(let i=0;i<densityField.length;i++) densityField[i]*=(1-CFG.diffDecay);
+  nodes.forEach(n => {
+    if(!n.alive) return;
+    const cx=Math.floor(n.x/CELL), cy=Math.floor(n.y/CELL);
+    for(let dy=-3;dy<=3;dy++) for(let dx=-3;dx<=3;dx++) {
+      const gx=cx+dx, gy=cy+dy;
+      if(gx<0||gx>=GRID_W||gy<0||gy>=GRID_H) continue;
+      densityField[gy*GRID_W+gx]=Math.min(1,densityField[gy*GRID_W+gx]+Math.exp(-Math.sqrt(dx*dx+dy*dy)*CFG.diffBlur)*n.health*0.3);
+    }
+  });
+  const tmp=densityField.slice();
+  for(let gy=1;gy<GRID_H-1;gy++) for(let gx=1;gx<GRID_W-1;gx++) {
+    const i=gy*GRID_W+gx;
+    tmp[i]=(densityField[i]*4+densityField[i-1]+densityField[i+1]+densityField[i-GRID_W]+densityField[i+GRID_W])/8;
+  }
+  densityField.set(tmp);
+}
+
+function renderDiffusion() {
+  simCtx.clearRect(0,0,W,H);
+  for(let gy=0;gy<GRID_H;gy++) for(let gx=0;gx<GRID_W;gx++) {
+    const v=densityField[gy*GRID_W+gx];
+    if(v<0.02) continue;
+    let r,g,b;
+    if(v<0.33){const t=v/0.33;r=26+t*19;g=74+t*51;b=138-t*80;}
+    else if(v<0.66){const t=(v-0.33)/0.33;r=45+t*94;g=125-t*20;b=58-t*38;}
+    else{const t=(v-0.66)/0.34;r=139-t*32;g=105-t*84;b=20;}
+    simCtx.fillStyle=`rgba(${r|0},${g|0},${b|0},${Math.min(0.65,v*0.8)})`;
+    simCtx.fillRect(gx*CELL,gy*CELL,CELL,CELL);
+  }
+}
+
+function runCA() {
+  nodes.forEach(n => {
+    if(!n.alive) return;
+    let nc=0;
+    nodes.forEach(m => {
+      if(m.id===n.id||!m.alive) return;
+      const dx=m.x-n.x,dy=m.y-n.y;
+      if(Math.sqrt(dx*dx+dy*dy)<CFG.caRadius) nc++;
+    });
+    n.neighbours=nc;
+    if(flags.decay) {
+      n.health -= CFG.ageDecay*(1+Math.max(0,1-nc/4));
+      if(flags.inherit && n.health > 0 && n.health < CFG.fragSpawnHealth && !n._spawned) {
+        if(Math.random() < CFG.fragChancePerTick) { spawnFragmentSync(n); n._spawned = true; }
+      }
+      n.health = Math.max(0, n.health);
+    }
+    if(n.health<=0 && n.alive) { n.alive=false; startDecayAnimation(n); }
+    const hb=document.getElementById(`hbar-${n.id}`);
+    if(hb) {
+      hb.style.width=(n.health*100)+'%';
+      hb.style.background=n.health>0.6?'#00aa00':n.health>0.3?'#aaaa00':'#cc2200';
+    }
+  });
+}
+
+function runDrift() {
+  if(!flags.drift) return;
+  nodes.forEach(n => {
+    if(!n.alive) return;
+    let bestSim=-1, bestNode=null;
+    nodes.forEach(m => {
+      if(m.id===n.id||!m.alive) return;
+      const dx=m.x-n.x,dy=m.y-n.y, d=Math.sqrt(dx*dx+dy*dy);
+      if(d<60||d>500) return;
+      const s=cosine(n.vec,m.vec);
+      if(s>bestSim){bestSim=s;bestNode=m;}
+    });
+    if(bestNode&&bestSim>0.1){
+      const dx=bestNode.x-n.x,dy=bestNode.y-n.y,d=Math.sqrt(dx*dx+dy*dy);
+      n.vx+=(dx/d)*bestSim*0.4; n.vy+=(dy/d)*bestSim*0.4;
+    }
+    n.vx+=(Math.random()-0.5)*0.5; n.vy+=(Math.random()-0.5)*0.5;
+    n.vx=Math.max(-4,Math.min(4,n.vx*0.7)); n.vy=Math.max(-4,Math.min(4,n.vy*0.7));
+    n.x=Math.max(0,Math.min(W-n.width,n.x+n.vx)); n.y=Math.max(0,Math.min(H-n.height,n.y+n.vy));
+    n.el.style.left=n.x+'px'; n.el.style.top=n.y+'px';
+  });
+}
+
+function stepMycelium() {
+  edges.forEach(e=>{ e.strength-=CFG.mycelEvap; });
+  edges=edges.filter(e=>e.strength>0);
+  nodes.forEach(n=>{
+    if(!n.alive) return;
+    nodes.forEach(m=>{
+      if(m.id<=n.id||!m.alive) return;
+      const dx=m.x-n.x,dy=m.y-n.y;
+      if(Math.sqrt(dx*dx+dy*dy)>350) return;
+      const sim=cosine(n.vec,m.vec);
+      if(sim<0.15) return;
+      const ex=edges.find(e=>e.a===n.id&&e.b===m.id);
+      if(ex) ex.strength=Math.min(1,ex.strength+CFG.mycelReinforce*sim);
+      else edges.push({a:n.id,b:m.id,strength:CFG.mycelReinforce*sim});
+    });
+  });
+}
+
+function renderMycelium() {
+  mycCtx.clearRect(0,0,W,H);
+  edges.forEach(e=>{
+    if(e.strength<CFG.mycelThresh) return;
+    const na=nodes[e.a],nb=nodes[e.b];
+    if(!na||!nb||!na.alive||!nb.alive) return;
+    const ax=na.x+na.width/2,ay=na.y+na.height/2;
+    const bx=nb.x+nb.width/2,by=nb.y+nb.height/2;
+    const mx=(ax+bx)/2+(Math.random()-0.5)*30, my2=(ay+by)/2+(Math.random()-0.5)*30;
+    mycCtx.beginPath(); mycCtx.moveTo(ax,ay); mycCtx.quadraticCurveTo(mx,my2,bx,by);
+    mycCtx.strokeStyle=`rgba(180,220,160,${Math.min(0.55,e.strength*0.7)})`;
+    mycCtx.lineWidth=Math.max(0.3,e.strength*1.8); mycCtx.stroke();
+  });
+}
+
+// ── EXHAUSTION + CHANNEL TRANSITION ──────────────────────────────────────────
+function checkArchiveExhausted() {
+  if (restartPending) return;
+  if (nodes.length < 1) return;
+  if (nodes.some(n => n.alive)) return;
+  const remaining = document.querySelectorAll('#windows-container .window').length;
+  if (remaining > 0) return;
+
+  const nextIndex = channelIndex + 1;
+  restartPending = true;
+  clearInterval(tickTimer);
+
+  if (nextIndex >= CHANNEL_SEQUENCE.length) {
+    // Full sequence done — show restart button
+    setTimeout(() => {
+      document.getElementById('restart-overlay').classList.add('active');
+    }, 1200);
+  } else {
+    setTimeout(() => beginNextChannel(nextIndex), 1200);
+  }
+}
+
+async function doRestart() {
+  document.getElementById('restart-overlay').classList.remove('active');
+  channelIndex = 0;
+  restartPending = false;
+  nodes = []; edges = []; fragments = []; tick = 0;
+  densityField = new Float32Array(GRID_W * GRID_H);
+  document.getElementById('windows-container').innerHTML = '';
+  simCtx.clearRect(0, 0, W, H);
+  mycCtx.clearRect(0, 0, W, H);
+  document.getElementById('hud-channel').textContent = CHANNEL_SEQUENCE[0];
+  await beginNextChannel(0);
+}
+
+async function beginNextChannel(nextIdx) {
+  channelIndex = nextIdx;
+  const slug = CHANNEL_SEQUENCE[channelIndex];
+
+  const interlude = document.getElementById('interlude');
+  document.getElementById('interlude-slug').textContent = slug;
+  document.getElementById('interlude-round').textContent =
+    `round ${channelIndex} of ${CHANNEL_SEQUENCE.length - 1}`;
+  const statusEl = document.getElementById('interlude-status');
+  statusEl.textContent = 'fetching channel...';
+  interlude.classList.add('active');
+  buildSegBar('interlude-bar-inner');
+  setSegProgress('interlude-bar-inner', 5);
+
+  document.getElementById('hud-channel').textContent = slug;
+
+  nodes = []; edges = []; fragments = []; tick = 0;
+  densityField = new Float32Array(GRID_W * GRID_H);
+  document.getElementById('windows-container').innerHTML = '';
+  simCtx.clearRect(0, 0, W, H);
+  mycCtx.clearRect(0, 0, W, H);
+
+  statusEl.textContent = `fetching are.na/${slug}...`;
+  let items = await fetchArena(slug);
+  setSegProgress('interlude-bar-inner', 30);
+  if (!items || items.length === 0) {
+    items = [{ title: `[${slug}]`, text: `channel not found: ${slug}`, type: 'text' }];
+  }
+
+  for (let i = 0; i < items.length && nodes.length < CFG.maxNodes; i++) {
+    const pct = 30 + ((i / Math.min(items.length, CFG.maxNodes)) * 65);
+    setSegProgress('interlude-bar-inner', pct);
+    statusEl.textContent = `growing node ${i+1} / ${Math.min(items.length, CFG.maxNodes)}...`;
+    let x, y;
+    if (nodes.length === 0) {
+      x = Math.random()*(W-300)+50; y = Math.random()*(H-250)+50;
+    } else {
+      const vec = embed([items[i].title, items[i].text].filter(Boolean).join(' '));
+      x = Math.random()*W; y = Math.random()*H;
+      for (let s = 0; s < CFG.browSteps; s++) {
+        x += (Math.random()-0.5)*50; y += (Math.random()-0.5)*50;
+        x = Math.max(0, Math.min(W-300, x)); y = Math.max(0, Math.min(H-250, y));
+        let stuck = false;
+        for (const n of nodes) {
+          if (!n.alive) continue;
+          const dx=n.x-x, dy=n.y-y, dist=Math.sqrt(dx*dx+dy*dy);
+          if (dist < CFG.browAggDist && (cosine(vec, n.vec) > 0.1 || dist < 90)) { stuck=true; break; }
+        }
+        if (stuck) break;
+      }
+    }
+    await createNode(items[i], x, y);
+    await new Promise(r => setTimeout(r, 50));
+  }
+
+  setSegProgress('interlude-bar-inner', 100);
+  interlude.classList.remove('active');
+  restartPending = false;
+  tickTimer = setInterval(doTick, CFG.tickMs);
+  doTick();
+}
+
+function doTick() {
+  tick++;
+  if(flags.diffusion) stepDiffusion();
+  runCA();
+  runDrift();
+  stepMycelium();
+  renderDiffusion();
+  renderMycelium();
+  document.getElementById('hud-alive').textContent=nodes.filter(n=>n.alive).length;
+  document.getElementById('hud-dead').textContent=nodes.filter(n=>!n.alive).length;
+  document.getElementById('hud-frags').textContent=fragments.filter(f=>f.alive).length;
+  document.getElementById('hud-edges').textContent=edges.filter(e=>e.strength>CFG.mycelThresh).length;
+  document.getElementById('hud-clusters').textContent=nodes.filter(n=>n.alive&&n.neighbours>=3).length;
+  document.getElementById('hud-tick').textContent=tick;
+  checkArchiveExhausted();
+}
+
+async function spawnAll(items) {
+  const total = Math.min(items.length, CFG.maxNodes);
+  for(let i=0; i<items.length && nodes.length<CFG.maxNodes; i++) {
+    const pct = 50 + (i / total) * 45;
+    setLoad(`growing node ${i+1}/${total}...`, pct);
+    let x, y;
+    if(nodes.length===0) {
+      x=Math.random()*(W-300)+50; y=Math.random()*(H-250)+50;
+    } else {
+      const vec=embed([items[i].title,items[i].text].filter(Boolean).join(' '));
+      x=Math.random()*W; y=Math.random()*H;
+      for(let s=0;s<CFG.browSteps;s++) {
+        x+=(Math.random()-0.5)*50; y+=(Math.random()-0.5)*50;
+        x=Math.max(0,Math.min(W-300,x)); y=Math.max(0,Math.min(H-250,y));
+        let stuck=false;
+        for(const n of nodes) {
+          if(!n.alive) continue;
+          const dx=n.x-x,dy=n.y-y,dist=Math.sqrt(dx*dx+dy*dy);
+          if(dist<CFG.browAggDist&&(cosine(vec,n.vec)>0.1||dist<90)){stuck=true;break;}
+        }
+        if(stuck) break;
+      }
+    }
+    await createNode(items[i], x, y);
+    await new Promise(r=>setTimeout(r,50));
+  }
+}
+
+// Only decay/drift/inherit toggles remain
+['decay','drift','inherit'].forEach(k=>{
+  const btn = document.getElementById('btn-'+k);
+  if(btn) btn.addEventListener('click',function(){
+    flags[k]=!flags[k]; this.classList.toggle('active',flags[k]);
+  });
+});
+
+function setSpeed(v) {
+  // v is already the ms value (150=fast, 3000=slow) — no inversion needed,
+  // the slider is min=150 max=3000 so left=fast, right=slow which is correct.
+  const ms = parseInt(v);
+  document.getElementById('speed-label').textContent = ms + 'ms';
+  CFG.tickMs = ms;
+  clearInterval(tickTimer);
+  tickTimer = setInterval(doTick, ms);
+}
+
+function setLoad(msg, pct) {
+  const s = document.getElementById('load-status');
+  if(s) s.textContent = msg;
+  setSegProgress('load-bar-inner', pct);
+}
+
+(async()=>{
+  initCanvases();
+  window.addEventListener('resize', initCanvases);
+
+  // Build segmented bars
+  buildSegBar('load-bar-inner');
+  buildSegBar('interlude-bar-inner');
+
+  setLoad('fetching are.na channel...', 10);
+  let items = await fetchArena(CFG.slug);
+  if (!items || items.length === 0) {
+    setLoad('using demo archive...', 40);
+    items = [
+      {title:'algorithms & systems', text:'algorithm system network data code structure computation logic flow control pattern', type:'text'},
+      {title:'archive as ecology', text:'archive memory preservation decay history record document temporal layers growth', type:'text'},
+      {title:'fungal networks', text:'fungal growth organic biological natural forest maintenance repair mycelium communication', type:'text'},
+      {title:'signal & noise', text:'signal noise pattern chaos order transformation digital analog corruption degradation loss', type:'text'},
+      {title:'memory & loss', text:'memory trace ghost residue fragment ruin remnant lost content archaeological layers', type:'text'},
+    ];
+  } else {
+    setLoad('channel loaded.', 40);
+  }
+
+  await spawnAll(items);
+  setLoad('archive alive.', 100);
+  await new Promise(r=>setTimeout(r,400));
+  document.getElementById('loading').style.display='none';
+  tickTimer=setInterval(doTick,CFG.tickMs);
+  doTick();
+})();
+</script>
+</body>
+</html>
